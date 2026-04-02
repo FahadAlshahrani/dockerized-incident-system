@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Incident Dashboard</title>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    h1 { color: #2c3e50; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+    th { background: #2c3e50; color: white; }
+    tr:nth-child(even) { background: #f9f9f9; }
+    .pending { color: orange; font-weight: bold; }
+    .classified { color: green; font-weight: bold; }
+    .critical { color: red; font-weight: bold; }
+    .high { color: orange; font-weight: bold; }
+    .medium { color: goldenrod; font-weight: bold; }
+    .low { color: green; font-weight: bold; }
+    .unclassified { color: gray; }
+    select { padding: 6px; border-radius: 4px; border: 1px solid #ddd; }
+    button { 
+      background: #2c3e50; 
+      color: white; 
+      padding: 6px 14px; 
+      border: none; 
+      border-radius: 4px; 
+      cursor: pointer; 
+    }
+    button:hover { background: #34495e; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.85em;
+      background: #eee;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🛡️ Incident Dashboard</h1>
+  <p>Classify pending incidents below.</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Title</th>
+        <th>Description</th>
+        <th>Status</th>
+        <th>Severity</th>
+        <th>Submitted</th>
+        <th>Classify</th>
+      </tr>
+    </thead>
+    <tbody id="incidents-body">
+  <% incidents.forEach(incident => { %>
+    <tr id="row-<%= incident.id %>" data-status="<%= incident.status %>">
+      <td><%= incident.id %></td>
+      <td><%= incident.title %></td>
+      <td><%= incident.description || '-' %></td>
+      <td class="<%= incident.status %>"><span class="badge"><%= incident.status %></span></td>
+      <td class="<%= incident.severity %>"><span class="badge"><%= incident.severity %></span></td>
+      <td><%= new Date(incident.created_at).toLocaleString() %></td>
+      <td>
+        <% if (incident.status === 'pending') { %>
+          <form action="/classify/<%= incident.id %>" method="POST" style="display:flex; gap:6px;">
+            <select name="severity">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+            <button type="submit">Classify</button>
+          </form>
+        <% } else { %>
+          <span style="color:gray;">Done</span>
+        <% } %>
+      </td>
+    </tr>
+  <% }) %>
+      <script>
+  async function fetchIncidents() {
+    try {
+      const res = await fetch('/incidents');
+      const incidents = await res.json();
+
+      const tbody = document.getElementById('incidents-body');
+
+      if (incidents.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7">No incidents reported yet.</td></tr>';
+        return;
+      }
+
+      incidents.forEach(incident => {
+        const existingRow = document.getElementById(`row-${incident.id}`);
+
+        // If row doesn't exist yet → add it
+        if (!existingRow) {
+          const tr = document.createElement('tr');
+          tr.id = `row-${incident.id}`;
+          tr.innerHTML = buildRow(incident);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        // If row exists but status changed → update it
+        const currentStatus = existingRow.dataset.status;
+        if (currentStatus !== incident.status) {
+          existingRow.innerHTML = buildRow(incident);
+          existingRow.dataset.status = incident.status;
+        }
+
+        // If nothing changed → leave the row completely alone
+        // This means the dropdown keeps its selected value
+      });
+
+    } catch (err) {
+      console.error('Polling error:', err);
+    }
+  }
+
+  function buildRow(incident) {
+    return `
+      <td>${incident.id}</td>
+      <td>${incident.title}</td>
+      <td>${incident.description || '-'}</td>
+      <td class="${incident.status}"><span class="badge">${incident.status}</span></td>
+      <td class="${incident.severity}"><span class="badge">${incident.severity}</span></td>
+      <td>${new Date(incident.created_at).toLocaleString()}</td>
+      <td>
+        ${incident.status === 'pending' ? `
+          <form action="/classify/${incident.id}" method="POST" style="display:flex; gap:6px;">
+            <select name="severity">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+            <button type="submit">Classify</button>
+          </form>
+        ` : '<span style="color:gray;">Done</span>'}
+      </td>
+    `;
+  }
+
+  setInterval(fetchIncidents, 5000);
+  fetchIncidents();
+</script>
+    </tbody>
+  </table>
+
+</body>
+</html>

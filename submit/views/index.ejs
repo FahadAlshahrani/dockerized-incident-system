@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Submit Incident</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; }
+    h1 { color: #e74c3c; }
+    form { background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+    input, textarea { width: 100%; padding: 8px; margin: 8px 0 16px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+    button { background: #e74c3c; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+    th { background: #f2f2f2; }
+    .pending { color: orange; font-weight: bold; }
+    .classified { color: green; font-weight: bold; }
+    .critical { color: red; }
+    .high { color: orange; }
+    .medium { color: goldenrod; }
+    .low { color: green; }
+  </style>
+</head>
+<body>
+
+  <h1>🚨 Submit Incident</h1>
+
+  <form action="/submit" method="POST">
+    <label>Title</label>
+    <input type="text" name="title" placeholder="Incident title" required />
+    <label>Description</label>
+    <textarea name="description" rows="3" placeholder="Describe the incident..."></textarea>
+    <button type="submit">Submit Incident</button>
+  </form>
+
+  <h2>📋 Your Incidents</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Description</th>
+        <th>Status</th>
+        <th>Severity</th>
+        <th>Submitted</th>
+      </tr>
+    </thead>
+    <tbody id="incidents-body">
+  <% if (incidents.length === 0) { %>
+    <tr><td colspan="5">No incidents yet.</td></tr>
+  <% } else { %>
+    <% incidents.forEach(incident => { %>
+      <tr>
+        <td><%= incident.title %></td>
+        <td><%= incident.description || '-' %></td>
+        <td class="<%= incident.status %>"><%= incident.status %></td>
+        <td class="<%= incident.severity %>"><%= incident.severity %></td>
+        <td><%= new Date(incident.created_at).toLocaleString() %></td>
+      </tr>
+    <% }) %>
+  <% } %>
+</tbody>
+  </table>
+<script>
+  // Only refresh the incidents table, not the whole page
+  async function fetchIncidents() {
+    try {
+      const res = await fetch('/incidents');
+      const incidents = await res.json();
+
+      const tbody = document.getElementById('incidents-body');
+      
+      if (incidents.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5">No incidents yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = incidents.map(incident => `
+        <tr>
+          <td>${incident.title}</td>
+          <td>${incident.description || '-'}</td>
+          <td class="${incident.status}">${incident.status}</td>
+          <td class="${incident.severity}">${incident.severity}</td>
+          <td>${new Date(incident.created_at).toLocaleString()}</td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      console.error('Polling error:', err);
+    }
+  }
+
+  // Poll every 5 seconds without touching the form
+  setInterval(fetchIncidents, 5000);
+</script>
+</body>
+</html>
